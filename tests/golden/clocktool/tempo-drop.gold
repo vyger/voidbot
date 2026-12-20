@@ -1,0 +1,50 @@
+# clocktool: a tempo drop to less than half must not leave the output racing.
+# The first slow gap is more than two periods long, so it looks like a stall:
+# the output resyncs to that edge. Before the fix the stall branch never
+# re-learned the period, so every later (slow) gap looked like a stall again and
+# the old short period kept filling in 2 phantom beats per input cycle (3x fast,
+# until a reset). The manual: "after a greater speed change of the clock,
+# clocktool needs a short time to learn the new clock speed" -- it re-learns.
+# After the fix: the edge after the resync learns the new period, and until it
+# arrives no beats are filled in past the next expected edge.
+#
+# divide=1 multiply=1, tickrate 100, 1-tick gates. Period 10 (edges t0,t10,t20),
+# then period 30 (edges t50,t80,t110,t140): pulses on the edges only.
+tickrate 100
+patch <<<
+[clocktool]
+    clock    = I1
+    divide   = 1
+    multiply = 1
+    output   = O1
+>>>
+@0 set I1 1
+@0 expect O1 1
+@1 set I1 0
+@10 set I1 1
+@10 expect O1 1
+@11 set I1 0
+@20 set I1 1
+@20 expect O1 1
+@21 set I1 0
+# --- the clock slows to period 30 ---
+@50 set I1 1
+@50 expect O1 1
+@51 set I1 0
+@60 expect O1 0
+@70 expect O1 0
+@80 set I1 1
+@80 expect O1 1
+@81 set I1 0
+@90 expect O1 0
+@100 expect O1 0
+@110 set I1 1
+@110 expect O1 1
+@111 set I1 0
+@120 expect O1 0
+@130 expect O1 0
+@140 set I1 1
+@140 expect O1 1
+@141 set I1 0
+@150 expect O1 0
+@160 expect O1 0
