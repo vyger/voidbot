@@ -1,0 +1,46 @@
+# clocktool: one short gap (a stray extra pulse, e.g. a MIDI START landing just
+# after a clock pulse) must not leave the output racing. The short gap is
+# learned as the period, so the next normal gap looks like a stall. Before the
+# fix the period was never re-learned and every normal gap stayed a "stall"
+# with 2 phantom beats per cycle, until a reset. After the fix the output is
+# back to one pulse per edge from the second normal edge on. (The 2 phantom
+# beats right after the stray pulse remain: that is the fill-in for missing
+# edges, up to two periods, working on a bad period.)
+#
+# divide=1 multiply=1, tickrate 100, 1-tick gates. Period 10, a stray edge at t22.
+tickrate 100
+patch <<<
+[clocktool]
+    clock    = I1
+    divide   = 1
+    multiply = 1
+    output   = O1
+>>>
+@0 set I1 1
+@1 set I1 0
+@10 set I1 1
+@11 set I1 0
+@20 set I1 1
+@20 expect O1 1
+@21 set I1 0
+@22 set I1 1
+@23 set I1 0
+@30 set I1 1
+@30 expect O1 1
+@31 set I1 0
+@32 expect O1 0
+@33 expect O1 0
+@40 set I1 1
+@40 expect O1 1
+@41 set I1 0
+@42 expect O1 0
+@43 expect O1 0
+@45 expect O1 0
+@50 set I1 1
+@50 expect O1 1
+@51 set I1 0
+@52 expect O1 0
+@55 expect O1 0
+@60 set I1 1
+@60 expect O1 1
+@61 set I1 0

@@ -28,6 +28,7 @@ public:
 
         if (resetGate_.risingEdge(in("reset").value(s))) {
             curBeat_ = -1; lastOut_ = -1; havePrev_ = false; period_ = 0.0; gateOff_ = 0;
+            resynced_ = false;
         }
         if (clockGate_.risingEdge(in("clock").value(s))) {
             if (havePrev_) {
@@ -39,8 +40,16 @@ public:
                 // edge so the resuming clock emits instead of paying off a phantom
                 // backlog (manual: a steady clock is required; after a stall the
                 // divider realigns). Keep the last known period for interpolation.
-                if (period_ > 0.0 && gap > 2.0 * period_) { curBeat_ = -1; lastOut_ = -1; }
-                else period_ = gap;
+                // The gap after a resync is always learned, even if it is long
+                // again: a tempo drop to less than half (or a period learned from
+                // one stray short gap) otherwise made every later gap a "stall"
+                // and the old period kept filling in phantom beats forever (manual:
+                // after a greater speed change clocktool learns the new speed).
+                if (period_ > 0.0 && gap > 2.0 * period_ && !resynced_) {
+                    curBeat_ = -1; lastOut_ = -1; resynced_ = true;
+                } else {
+                    period_ = gap; resynced_ = false;
+                }
             }
             lastEdge_ = s.tick; havePrev_ = true; curBeat_++;
         }
@@ -50,6 +59,9 @@ public:
             frac = double(s.tick - lastEdge_) / period_;
             if (frac < 0.0) frac = 0.0;
             if (frac > 2.0) frac = 2.0;          // cap if the clock stalls
+            // After a resync the period is only a guess until the next edge:
+            // fill in beats within this input cycle (multiply), none past it.
+            if (resynced_ && frac > kBelowOne) frac = kBelowOne;
         }
 
         if (curBeat_ >= 0) {
@@ -80,10 +92,12 @@ public:
     }
 
 private:
+    static constexpr double kBelowOne = 1.0 - 1e-9;
     GateReader clockGate_, resetGate_;
     long   curBeat_ = -1, lastOut_ = -1;
     uint64_t lastEdge_ = 0, gateOff_ = 0;
     bool   havePrev_ = false;
+    bool   resynced_ = false;   // the last edge resynced after a stall: the next gap is learned
     double period_ = 0.0;
 };
 
